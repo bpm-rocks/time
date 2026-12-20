@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 
+# shellcheck disable=SC1091
 . bpm
 bpm::include unittest
 unittest::run
@@ -13,8 +14,7 @@ unittest::case::stamp-produces-a-number() {
 
     result="did not assign a new value"
     time::stamp result
-    [[ "$result" -gt 1500000000 ]]
-    [[ "$result" -lt 3000000000 ]]
+    [[ "$result" -gt 1500000000 ]] && [[ "$result" -lt 3000000000 ]]
 }
 
 unittest::case::stamp-increments() {
@@ -28,6 +28,13 @@ unittest::case::stamp-increments() {
     [[ "$first" -lt "$second" ]] || return 1
     [[ "$diff" -gt 0 ]] || return 1
 
-    # Should be 1, but due to load and timing this could be 2 seconds off.
-    [[ "$diff" -lt 3 ]] || return 1
+    # Should be 1, but a loaded machine (such as a CI runner) can take
+    # longer to come back from sleep.
+    [[ "$diff" -lt 10 ]] || return 1
+}
+
+unittest::case::invalid-destination() {
+    time::stamp "not valid" 2> /dev/null && return 1
+
+    return 0
 }

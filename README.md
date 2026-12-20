@@ -14,7 +14,7 @@ Add to your `bpm.ini` file the following dependency.
     [dependencies]
     time=*
 
-Run `bpm install` to add the library. Finally, use it in your scripts.
+Run `bpm install` to add the library with [bpm](https://github.com/bpm-rocks/bpm). Finally, use it in your scripts.
 
     #!/usr/bin/env bash
     . bpm
@@ -60,28 +60,24 @@ Examples
      time::stampDiff result 1499716539 1499716649.266348007
      echo "$result"   # 110.266348007
 
-Returns nothing.
-
-
-`result`
---------
-
-Calculate the seconds of difference.
+Returns nothing. Returns 1 without setting the destination when a time contains anything other than digits and one decimal point.
 
 
 `time::stampHr()`
 -----------------
 
-Get a high-resolution timestamp, at least at millisecond resolution.
+Get a high-resolution timestamp, at least at millisecond resolution when the system allows it.
 
-$1 - Destination variable name.
+* $1 - Destination variable name.
+
+The method is picked when the library is loaded. Bash 5 provides EPOCHREALTIME, which is by far the fastest. Otherwise GNU `date` is used when it supports `%N`. BSD and BusyBox `date` do not, so `perl` is tried next, then `python3` and `python`. When none of these work, this falls back to a timestamp in whole seconds.
 
 Examples
 
     # Bash 3.x and 4.x
     time::stampHr timestamp
     echo "$timestamp"    # 1499716649.266348007
- 
+
     # Bash 5.x (much, much faster)
     time::stampHr timestamp
     echo "$timestamp"    # 1551362098.463254

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 
+# shellcheck disable=SC1091
 . bpm
 bpm::include unittest
 unittest::run
@@ -54,4 +55,80 @@ unittest::case::different-lengths() {
     result="did not assign a new value"
     time::stampDiff result 1 1.23
     [[ "$result" == "0.23" ]]
+}
+
+unittest::case::same-time() {
+    local result
+
+    result="did not assign a new value"
+    time::stampDiff result 1511381283.371 1511381283.371
+    [[ "$result" == "0.000" ]]
+}
+
+unittest::case::borrow-same-length() {
+    local result
+
+    result="did not assign a new value"
+    time::stampDiff result 10.75 11.25
+    [[ "$result" == "0.50" ]]
+}
+
+unittest::case::leading-zero-decimals() {
+    local result
+
+    result="did not assign a new value"
+    time::stampDiff result 1.08 2.09
+    [[ "$result" == "1.01" ]]
+}
+
+# Only 9 digits after the decimal are used, so the result must not be
+# padded out to the length of the longer input.
+unittest::case::more-than-nine-decimals() {
+    local result
+
+    result="did not assign a new value"
+    time::stampDiff result 1 1.123456789012
+    [[ "$result" == "0.123456789" ]]
+}
+
+unittest::case::more-than-nine-decimals-borrow() {
+    local result
+
+    result="did not assign a new value"
+    time::stampDiff result 1.900000000000 3.100000000999
+    [[ "$result" == "1.200000000" ]]
+}
+
+unittest::case::invalid-destination() {
+    time::stampDiff "not valid" 1 2 2> /dev/null && return 1
+
+    return 0
+}
+
+# Bash evaluates array subscripts in arithmetic, which can assign variables
+# or run commands, such as x[$(command)].
+unittest::case::rejects-code-in-start() {
+    local result
+
+    injected=""
+    result="unchanged"
+    time::stampDiff result 'x[injected=1]' 5 2> /dev/null && return 1
+    [[ -z "$injected" ]] && [[ "$result" == "unchanged" ]]
+}
+
+unittest::case::rejects-code-in-end() {
+    local result
+
+    injected=""
+    result="unchanged"
+    time::stampDiff result 5 'x[injected=1]' 2> /dev/null && return 1
+    [[ -z "$injected" ]] && [[ "$result" == "unchanged" ]]
+}
+
+unittest::case::rejects-two-decimal-points() {
+    local result
+
+    result="unchanged"
+    time::stampDiff result 1.2.3 5 2> /dev/null && return 1
+    [[ "$result" == "unchanged" ]]
 }

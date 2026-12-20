@@ -37,9 +37,18 @@ time::stamp() {
 #    time::stampDiff result 1499716539 1499716649.266348007
 #    echo "$result"   # 110.266348007
 #
-# Returns nothing.
+# Returns nothing. Returns 1 without setting the destination when a time
+# contains anything other than digits and one decimal point.
 time::stampDiff() {
     local end len start result
+
+    # The values are used in arithmetic, which would run commands found in
+    # array subscripts, so only allow numbers.
+    for start in "${2-}" "${3-}"; do
+        if [[ "$start" == *[!0-9.]* || "$start" == *.*.* ]]; then
+            return 1
+        fi
+    done
 
     # Adding a dot at the end to ensure we have at least 2 entries in
     # the resulting arrays.
@@ -55,6 +64,12 @@ time::stampDiff() {
         len="${#end[1]}"
     fi
 
+    # Only 9 digits after the decimal are kept, so never pad the result
+    # beyond that.
+    if [[ "$len" -gt 9 ]]; then
+        len=9
+    fi
+
     # Calculate the seconds of difference.
     result="$((end[0] - start[0]))"
 
@@ -64,11 +79,11 @@ time::stampDiff() {
         # This simplifies subtraction. printf is not used here because
         # we could get unreasonably large numbers and we don't want to error.
         while [[ "${#start[1]}" -lt "$len" ]]; do
-            start[1]+=0
+            start[1]+="0"
         done
 
         while [[ "${#end[1]}" -lt "$len" ]]; do
-            end[1]+=0
+            end[1]+="0"
         done
 
         # Only care about 9 digits after the decimal.
@@ -89,9 +104,16 @@ time::stampDiff() {
 }
 
 
-# Get a high-resolution timestamp, at least at millisecond resolution.
+# Get a high-resolution timestamp, at least at millisecond resolution when
+# the system allows it.
 #
 # $1 - Destination variable name.
+#
+# The method is picked when the library is loaded. Bash 5 provides
+# EPOCHREALTIME, which is by far the fastest. Otherwise GNU `date` is used
+# when it supports `%N`. BSD and BusyBox `date` do not, so `perl` is tried
+# next, then `python3` and `python`. When none of these work, this falls
+# back to a timestamp in whole seconds.
 #
 # Examples
 #
@@ -104,20 +126,35 @@ time::stampDiff() {
 #   echo "$timestamp"    # 1551362098.463254
 #
 # Returns nothing.
-if [[ -n "$EPOCHREALTIME" ]]; then
+if [[ -n "${EPOCHREALTIME-}" ]]; then
     # Slightly less precision, significant speed increase
     # EPOCHREALTIME=1551362098.463254
+    # Bash uses the locale's decimal separator, so it could be a comma.
     time::stampHr() {
-        local "${1-}" && assign::value "$1" "$EPOCHREALTIME"
+        local "${1-}" && assign::value "$1" "${EPOCHREALTIME/[!0-9]/.}"
     }
-elif [[ "$(date +%N)" == "N" ]]; then
-    # BSD version of date. Fall back to Python
-    time::stampHr() {
-        local "${1-}" && assign::value "$1" "$(python -c 'from time import time; print "%.9f" % time();')"
-    }
-else
+elif [[ "$(date +%N 2> /dev/null)" =~ ^[0-9]+$ ]]; then
     # GNU version of date. Faster.
     time::stampHr() {
         local "${1-}" && assign::value "$1" "$(date +%s.%N)"
+    }
+elif type -P perl > /dev/null; then
+    # BSD or BusyBox version of date. Perl is installed on macOS.
+    time::stampHr() {
+        local "${1-}" && assign::value "$1" "$(perl -MTime::HiRes=time -e 'printf "%.9f\n", time')"
+    }
+elif type -P python3 > /dev/null; then
+    time::stampHr() {
+        local "${1-}" && assign::value "$1" "$(python3 -c 'from time import time; print("%.9f" % time())')"
+    }
+elif type -P python > /dev/null; then
+    # This works with both Python 2 and Python 3.
+    time::stampHr() {
+        local "${1-}" && assign::value "$1" "$(python -c 'from time import time; print("%.9f" % time())')"
+    }
+else
+    # Nothing provides fractions of a second.
+    time::stampHr() {
+        local "${1-}" && assign::value "$1" "$(date +%s)"
     }
 fi
