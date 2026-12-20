@@ -55,6 +55,12 @@ time::stampDiff() {
         len="${#end[1]}"
     fi
 
+    # Only 9 digits after the decimal are kept, so never pad the result
+    # beyond that.
+    if [[ "$len" -gt 9 ]]; then
+        len=9
+    fi
+
     # Calculate the seconds of difference.
     result="$((end[0] - start[0]))"
 
