@@ -64,11 +64,11 @@ time::stampDiff() {
         # This simplifies subtraction. printf is not used here because
         # we could get unreasonably large numbers and we don't want to error.
         while [[ "${#start[1]}" -lt "$len" ]]; do
-            start[1]+=0
+            start[1]+="0"
         done
 
         while [[ "${#end[1]}" -lt "$len" ]]; do
-            end[1]+=0
+            end[1]+="0"
         done
 
         # Only care about 9 digits after the decimal.
