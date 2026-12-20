@@ -37,9 +37,18 @@ time::stamp() {
 #    time::stampDiff result 1499716539 1499716649.266348007
 #    echo "$result"   # 110.266348007
 #
-# Returns nothing.
+# Returns nothing. Returns 1 without setting the destination when a time
+# contains anything other than digits and one decimal point.
 time::stampDiff() {
     local end len start result
+
+    # The values are used in arithmetic, which would run commands found in
+    # array subscripts, so only allow numbers.
+    for start in "${2-}" "${3-}"; do
+        if [[ "$start" == *[!0-9.]* || "$start" == *.*.* ]]; then
+            return 1
+        fi
+    done
 
     # Adding a dot at the end to ensure we have at least 2 entries in
     # the resulting arrays.

@@ -104,3 +104,31 @@ unittest::case::invalid-destination() {
 
     return 0
 }
+
+# Bash evaluates array subscripts in arithmetic, which can assign variables
+# or run commands, such as x[$(command)].
+unittest::case::rejects-code-in-start() {
+    local result
+
+    injected=""
+    result="unchanged"
+    time::stampDiff result 'x[injected=1]' 5 2> /dev/null && return 1
+    [[ -z "$injected" ]] && [[ "$result" == "unchanged" ]]
+}
+
+unittest::case::rejects-code-in-end() {
+    local result
+
+    injected=""
+    result="unchanged"
+    time::stampDiff result 5 'x[injected=1]' 2> /dev/null && return 1
+    [[ -z "$injected" ]] && [[ "$result" == "unchanged" ]]
+}
+
+unittest::case::rejects-two-decimal-points() {
+    local result
+
+    result="unchanged"
+    time::stampDiff result 1.2.3 5 2> /dev/null && return 1
+    [[ "$result" == "unchanged" ]]
+}
