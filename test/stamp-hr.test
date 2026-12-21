@@ -6,6 +6,7 @@ bpm::include unittest
 unittest::run
 
 unittest::setup() {
+    bpm::include assign || return 1
     . ../libtime
 }
 
@@ -166,10 +167,76 @@ unittest::case::no-high-resolution-tools() {
     local result
 
     tempDir=$(mktemp -d)
-    ln -s "$(type -P bpm)" "$tempDir/bpm"
     bsdDate
-    PATH=$tempDir reloadWithout
+    reloadWithout
+    result="did not assign a new value"
+
+    # The method is picked on the first call, so PATH matters there.
+    PATH=$tempDir time::stampHr result
+    [[ "$result" == 1600000000 ]]
+}
+
+# Loading the library must not run anything; the method is picked later.
+unittest::case::load-runs-no-commands() {
+    local output
+
+    output=$(PATH="" "$BASH" -c '. ../libtime' 2>&1) || return 1
+    [[ -z "$output" ]]
+}
+
+unittest::case::load-defines-the-picker() {
+    reloadWithout
+    [[ "$(declare -f time::stampHr)" == *time::_stampHrPick* ]]
+}
+
+unittest::case::first-call-replaces-the-function() {
+    local result
+
+    reloadWithout
+    time::stampHr result
+    [[ "$(declare -f time::stampHr)" != *time::_stampHrPick* ]]
+}
+
+# What is available at the first call decides, not what was there when the
+# library was loaded.
+unittest::case::picks-on-first-call() {
+    local result
+
+    PATH="" reloadWithout
+    EPOCHREALTIME=1551362098,463254
     result="did not assign a new value"
     time::stampHr result
-    isTimestamp "$result" allow-seconds
+    [[ "$result" == "1551362098.463254" ]]
+}
+
+setInnerStamp() {
+    local result
+
+    time::stampHr result
+    inner=$result
+}
+
+# The first call goes through one more function. It must still set the
+# variable of the caller, not a variable of the same name further out.
+unittest::case::first-call-sets-the-callers-variable() {
+    local inner result
+
+    reloadWithout
+    result=outer
+    inner=""
+    setInnerStamp
+    [[ "$result" == outer ]] || return 1
+    isTimestamp "$inner" "$(secondsOnly)"
+}
+
+unittest::case::second-call-sets-the-callers-variable() {
+    local inner result
+
+    reloadWithout
+    time::stampHr result
+    result=outer
+    inner=""
+    setInnerStamp
+    [[ "$result" == outer ]] || return 1
+    isTimestamp "$inner" "$(secondsOnly)"
 }

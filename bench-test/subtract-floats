@@ -3,6 +3,7 @@
 # shellcheck disable=SC1091
 . bpm
 bpm::include bench
+bpm::include assign
 . ../libtime
 
 allTests=(awk bc dc lua node perl php python ruby sqlite3 time::stampDiff)
